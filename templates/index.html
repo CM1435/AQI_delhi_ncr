@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AQI Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f3ee;
+      --card: #ffffff;
+      --text: #1a1a2e;
+      --muted: #7a7a8c;
+      --accent: #4f7ef7;
+      --accent-light: #eef2ff;
+      --border: #e4e2db;
+      --shadow: 0 4px 24px rgba(0,0,0,0.07);
+      --radius: 16px;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    /* Background subtle pattern */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle at 20% 20%, #dbeafe55 0%, transparent 50%),
+                        radial-gradient(circle at 80% 80%, #fce7f355 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .header .badge {
+      display: inline-block;
+      background: var(--accent-light);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 20px;
+      margin-bottom: 14px;
+    }
+
+    .header h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2rem, 5vw, 2.8rem);
+      color: var(--text);
+      line-height: 1.2;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 300;
+    }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 36px;
+      animation: fadeUp 0.6s ease 0.1s both;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+    @media (max-width: 520px) {
+      .grid, .grid.three { grid-template-columns: 1fr; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .field label span {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 4px;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      background: #fafafa;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+      appearance: none;
+    }
+
+    .field input:focus, .field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79,126,247,0.1);
+      background: #fff;
+    }
+
+    /* Toggle for weekend */
+    .toggle-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .toggle-group input[type="radio"] { display: none; }
+
+    .toggle-group label {
+      flex: 1;
+      text-align: center;
+      padding: 9px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.2s;
+      background: #fafafa;
+    }
+
+    .toggle-group input[type="radio"]:checked + label {
+      border-color: var(--accent);
+      background: var(--accent-light);
+      color: var(--accent);
+    }
+
+    /* Submit button */
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 8px;
+      letter-spacing: 0.01em;
+    }
+
+    .btn:hover { background: #3a6ae8; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(79,126,247,0.3); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    /* Result card */
+    .result-card {
+      margin-top: 24px;
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      padding: 28px;
+      text-align: center;
+      display: none;
+      animation: fadeUp 0.4s ease both;
+      background: var(--card);
+    }
+
+    .result-card.show { display: block; }
+
+    .result-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .result-aqi {
+      font-family: 'DM Serif Display', serif;
+      font-size: 72px;
+      line-height: 1;
+      margin-bottom: 8px;
+      transition: color 0.4s;
+    }
+
+    .result-category {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      transition: color 0.4s;
+    }
+
+    .result-bar-wrap {
+      background: #f0f0f0;
+      border-radius: 20px;
+      height: 8px;
+      overflow: hidden;
+      margin: 0 auto;
+      max-width: 400px;
+    }
+
+    .result-bar {
+      height: 100%;
+      border-radius: 20px;
+      transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.4s;
+    }
+
+    .result-tip {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 300;
+    }
+
+    /* AQI scale legend */
+    .scale {
+      display: flex;
+      gap: 6px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .scale-item {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 500;
+      opacity: 0.75;
+    }
+
+    /* Error */
+    .error-msg {
+      color: #e74c3c;
+      font-size: 13px;
+      margin-top: 10px;
+      text-align: center;
+      display: none;
+    }
+
+    /* Animations */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .loader {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="badge">🌿 ML-Powered</div>
+    <h1>AQI Predictor</h1>
+    <p>Predict Air Quality Index for NCR cities using weather conditions</p>
+  </div>
+
+  <div class="card">
+    <!-- Location & Time -->
+    <div class="section-title">📍 Location & Time</div>
+    <div class="grid">
+      <div class="field">
+        <label>City</label>
+        <select id="city">
+          {% for city in cities %}
+          <option value="{{ city }}">{{ city }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>Season</label>
+        <select id="season">
+          {% for season in seasons %}
+          <option value="{{ season }}">{{ season | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label>Hour <span>(0–23)</span></label>
+        <input type="number" id="hour" value="12" min="0" max="23" />
+      </div>
+      <div class="field">
+        <label>Day Type</label>
+        <div class="toggle-group">
+          <input type="radio" name="weekend" id="weekday" value="0" checked />
+          <label for="weekday">Weekday</label>
+          <input type="radio" name="weekend" id="weekend" value="1" />
+          <label for="weekend">Weekend</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weather -->
+    <div class="section-title" style="margin-top: 8px;">🌤️ Weather Conditions</div>
+    <div class="grid three">
+      <div class="field">
+        <label>Temperature <span>(°C)</span></label>
+        <input type="number" id="temperature" value="25" step="0.1" />
+      </div>
+      <div class="field">
+        <label>Humidity <span>(%)</span></label>
+        <input type="number" id="humidity" value="60" min="0" max="100" />
+      </div>
+      <div class="field">
+        <label>Wind Speed <span>(km/h)</span></label>
+        <input type="number" id="wind_speed" value="10" step="0.1" min="0" />
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns: 1fr 2fr;">
+      <div class="field">
+        <label>Visibility <span>(km)</span></label>
+        <input type="number" id="visibility" value="5" step="0.1" min="0" />
+      </div>
+    </div>
+
+    <button class="btn" onclick="predict()" id="predictBtn">
+      Predict AQI
+    </button>
+    <div class="error-msg" id="errorMsg">Something went wrong. Please try again.</div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-label">Predicted Air Quality Index</div>
+    <div class="result-aqi" id="resultAqi">—</div>
+    <div class="result-category" id="resultCategory">—</div>
+    <div class="result-bar-wrap">
+      <div class="result-bar" id="resultBar" style="width:0%"></div>
+    </div>
+    <div class="result-tip" id="resultTip"></div>
+    <div class="scale">
+      <span class="scale-item" style="background:#d4f8e8; color:#1a7a4a;">Good ≤50</span>
+      <span class="scale-item" style="background:#eaffd0; color:#4a7a1a;">Satisfactory ≤100</span>
+      <span class="scale-item" style="background:#fff3cd; color:#856404;">Moderate ≤200</span>
+      <span class="scale-item" style="background:#ffe0b2; color:#7a3a00;">Poor ≤300</span>
+      <span class="scale-item" style="background:#ffd7d7; color:#7a1a1a;">Very Poor ≤400</span>
+      <span class="scale-item" style="background:#ead7f7; color:#4a1a7a;">Severe &gt;400</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const tips = {
+    'Good': '✅ Great day to be outside! Air quality poses little or no risk.',
+    'Satisfactory': '🙂 Air quality is acceptable. Enjoy outdoor activities.',
+    'Moderate': '😐 Sensitive individuals should consider limiting prolonged outdoor exertion.',
+    'Poor': '😷 Consider wearing a mask outdoors. Limit outdoor activities.',
+    'Very Poor': '🚨 Avoid outdoor activities. Keep windows closed.',
+    'Severe': '⛔ Stay indoors! Serious health effects possible for everyone.'
+  };
+
+  async function predict() {
+    const btn = document.getElementById('predictBtn');
+    const errorMsg = document.getElementById('errorMsg');
+    errorMsg.style.display = 'none';
+
+    const hour = parseInt(document.getElementById('hour').value);
+    if (hour < 0 || hour > 23) {
+      errorMsg.textContent = 'Hour must be between 0 and 23.';
+      errorMsg.style.display = 'block';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loader"></span> Predicting...';
+
+    const payload = {
+      city: document.getElementById('city').value,
+      season: document.getElementById('season').value,
+      hour: hour,
+      is_weekend: document.querySelector('input[name="weekend"]:checked').value,
+      temperature: document.getElementById('temperature').value,
+      humidity: document.getElementById('humidity').value,
+      wind_speed: document.getElementById('wind_speed').value,
+      visibility: document.getElementById('visibility').value
+    };
+
+    try {
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      // Show result
+      const card = document.getElementById('resultCard');
+      const aqiEl = document.getElementById('resultAqi');
+      const catEl = document.getElementById('resultCategory');
+      const barEl = document.getElementById('resultBar');
+      const tipEl = document.getElementById('resultTip');
+
+      card.classList.add('show');
+      aqiEl.textContent = data.aqi;
+      aqiEl.style.color = data.color;
+      catEl.textContent = data.category;
+      catEl.style.color = data.color;
+      barEl.style.width = Math.min(100, (data.aqi / 500) * 100) + '%';
+      barEl.style.background = data.color;
+      tipEl.textContent = tips[data.category] || '';
+
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    } catch (err) {
+      errorMsg.textContent = 'Prediction failed: ' + err.message;
+      errorMsg.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Predict AQI';
+    }
+  }
+</script>
+</body>
+</html>
